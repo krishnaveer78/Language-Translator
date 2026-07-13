@@ -6,10 +6,33 @@ const translateBtn = document.getElementById('translateBtn');
 const copyBtn = document.getElementById('copyBtn');
 const speakBtn = document.getElementById('speakBtn');
 
-function mockTranslate(text, from, to) {
-  if (!text) return '';
-  const reversed = text.split('').reverse().join('');
-  return `[${from === 'auto' ? 'auto' : from}→${to}] ${reversed}`;
+const TRANSLATION_API_URL = 'https://libretranslate.de/translate';
+
+async function translateText(text, from, to) {
+  const response = await fetch(TRANSLATION_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      q: text,
+      source: from === 'auto' ? 'auto' : from,
+      target: to,
+      format: 'text'
+    })
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Translation request failed: ${response.status} ${errorText}`);
+  }
+
+  const data = await response.json();
+  if (!data.translatedText) {
+    throw new Error('No translated text returned by the service.');
+  }
+
+  return data.translatedText;
 }
 
 function showOutput(value) {
@@ -29,10 +52,10 @@ async function translate() {
   translateBtn.disabled = true;
 
   try {
-    const translated = mockTranslate(text, from, to);
+    const translated = await translateText(text, from, to);
     showOutput(translated);
   } catch (err) {
-    showOutput('Translation failed.');
+    showOutput('Translation failed. Please try again.');
     console.error(err);
   } finally {
     translateBtn.textContent = 'Translate';
